@@ -795,6 +795,8 @@ fn generate_directed_graph_from_file(
         let from = match from {
             NodeType::DefaultNode(node) => node,
             _ => {
+                // can never happen because the converter only produces DefaultNode for D and UN,
+                // but we check anyway
                 return Err(ParseError::InvalidDataInput(
                     "Directed graph parsing produced an unexpected node type!"
                         .to_string(),
@@ -804,6 +806,7 @@ fn generate_directed_graph_from_file(
         let to = match to {
             NodeType::DefaultNode(node) => node,
             _ => {
+                // won't happen for the same reason as above, but we check anyway
                 return Err(ParseError::InvalidDataInput(
                     "Directed graph parsing produced an unexpected node type!"
                         .to_string(),
@@ -813,6 +816,7 @@ fn generate_directed_graph_from_file(
         let weight = match weight {
             GraphWeightType::U16(value) => value,
             _ => {
+                // won't happen for the same reason as above, but we check anyway
                 return Err(ParseError::InvalidDataInput(
                     "Directed graph parsing produced an unexpected weight type!".to_string(),
                 ));
@@ -821,11 +825,6 @@ fn generate_directed_graph_from_file(
 
         graph.insert_node(from.clone());
         graph.insert_node(to.clone());
-
-        // Duplicate edges are ignored to keep insertion idempotent.
-        if graph.does_edge_already_exist(&from, &to) {
-            continue;
-        }
 
         if let Some(err) = graph.insert_edge(&from, &to, Some(weight)) {
             return Err(ParseError::GraphInsertionFailed(
@@ -926,11 +925,6 @@ fn generate_undirected_graph_from_file(
         graph.insert_node(from.clone());
         graph.insert_node(to.clone());
 
-        // Skip duplicates to preserve deterministic graph content.
-        if graph.does_edge_already_exist(&from, &to) {
-            continue;
-        }
-
         if let Some(err) = graph.insert_edge(&from, &to, Some(weight)) {
             return Err(ParseError::GraphInsertionFailed(
                 GraphInsertionError::Undirected(err),
@@ -1021,11 +1015,6 @@ fn generate_two_dimensional_graph_from_file(
 
         graph.insert_node(node_a.clone());
         graph.insert_node(node_b.clone());
-
-        // Skip duplicate edges to keep parser idempotent for repeated lines.
-        if graph.does_edge_already_exist(&node_a, &node_b) {
-            continue;
-        }
 
         if let Some(err) = graph.insert_edge(&node_a, &node_b, None) {
             return Err(ParseError::GraphInsertionFailed(

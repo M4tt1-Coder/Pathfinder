@@ -417,6 +417,10 @@ impl AppConfig {
         }))
     }
 
+    // TODO: (Feature) Add the information that duplicate edges are not allowed to the CLI help text
+    // and the README. Keeping a strict no-duplicate-edges policy is important for the correctness
+    // of the graph representation and the pathfinding algorithms.
+
     /// Returns the CLI help text for the Pathfinder binary.
     ///
     /// # Example
