@@ -10,7 +10,42 @@ use shortest_path_finder::{
     data_input::file::{FileInputGraphResult, retrieve_graph_data_from_file},
     graph::Graph,
 };
+
 use tempfile::NamedTempFile;
+
+// TODO: (TEST) Review the file input feature and ensure a appropriate test coverage of current
+// functions
+//
+// - FileInputError variant <...>::Io is is never formatted with the Display trait fmt() method
+// - the Error trait's source() method is never used in the code base -> all FileInputError variants
+// are never executed
+// - an invalid file path is never passed to retrieve_graph_data_from_file() -> FileInputError::Io
+// - Regex compilation errors (will) never occur in the current code base -> regular expressions are
+// correct -> error will never occur
+// - edge syntax for an undirected graph edge is never needed -> try to parse the undirected graph
+// with wrong edge syntax (could be unit test but as part of a integration it makes more sense)
+//      - same for two-dimensional graph edge syntax
+// - try to parse a directed / undirected graph with a invalid edge line similar to: 'A->B:8->lol'
+// AND 'A->B:8:3' -> ParseError::InvalidEdgeSyntax
+// - try parsing a directed / undirected graph with a invalid weight similar to: 'A->B:8.3' ->
+// ParseError::InvalidWeight
+// - parse two-dimensional graph with two separators in the edge line similar to:
+// 'A:0,0=>B:3,4=>C:6,8' -> ParseError::InvalidEdgeSyntax
+// - in the 'generate_directed_graph_from_file' function because 'GRAPH_HEADER_REGEX' is always set the
+// backup 'compile_line_syntax_regex' is never used (needs to be unit test) ->
+// ParseError::RegexCompilationFailed is being returned when the regex compilation fails (will never
+// happen in the current code base)
+//      - same applies to 'generate_two_dimensional_graph_from_file'
+// - test a file with directed graph information with one invalid entry line ->
+// ParseError::InvalidDataInput
+// - directed / undirected / two dimensional graph file with two similar edge entries should fail ->
+// ParseError::GraphInsertionFailed(GraphInsertionError)
+// - undirected / two dimensional graph file contains a few blank lines which should be skipped -> normal parsing
+// should succeed
+// - undirected / two dimensional graph is never called with an edge line with invalid syntax ->
+// ParseError::InvalidDataInput
+// - directed / undirected / two dimensional graph has valid syntax but for example the weight is to
+// big for the (u16 / f32/ ...) type -> 'convert_line_to_graph_date' fails and produces ParseError::InvalidDataInput
 
 /// Counts edges in a directed graph by summing all outgoing neighbor lists.
 fn count_directed_edges<G: Graph>(graph: &G) -> usize {

@@ -900,6 +900,8 @@ fn generate_undirected_graph_from_file(
         let from = match from {
             NodeType::DefaultNode(node) => node,
             _ => {
+                // can never happen because the converter only produces DefaultNode for D and UN,
+                // but we check anyway
                 return Err(ParseError::InvalidDataInput(
                     "Undirected graph parsing produced an unexpected node type!".to_string(),
                 ));
@@ -908,6 +910,7 @@ fn generate_undirected_graph_from_file(
         let to = match to {
             NodeType::DefaultNode(node) => node,
             _ => {
+                // -||- same as above
                 return Err(ParseError::InvalidDataInput(
                     "Undirected graph parsing produced an unexpected node type!".to_string(),
                 ));
@@ -916,6 +919,7 @@ fn generate_undirected_graph_from_file(
         let weight = match weight {
             GraphWeightType::U16(value) => value,
             _ => {
+                // won't happen for the same reason as above, but we check anyway
                 return Err(ParseError::InvalidDataInput(
                     "Undirected graph parsing produced an unexpected weight type!".to_string(),
                 ));
@@ -999,6 +1003,8 @@ fn generate_two_dimensional_graph_from_file(
         let node_a = match node_a {
             NodeType::TwoDimensionalNode(node) => node,
             _ => {
+                // this won't ever happen because the converter is deterministic and only produces
+                // TD nodes for TD graph types, but we check anyway
                 return Err(ParseError::InvalidDataInput(
                     "Two-dimensional graph parsing produced an unexpected node type!".to_string(),
                 ));
@@ -1007,6 +1013,7 @@ fn generate_two_dimensional_graph_from_file(
         let node_b = match node_b {
             NodeType::TwoDimensionalNode(node) => node,
             _ => {
+                // - || -
                 return Err(ParseError::InvalidDataInput(
                     "Two-dimensional graph parsing produced an unexpected node type!".to_string(),
                 ));
