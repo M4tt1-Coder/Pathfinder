@@ -101,7 +101,7 @@ use std::{
 
 use once_cell::sync::OnceCell;
 use regex::Regex;
-use strum_macros::EnumString;
+use strum_macros::{EnumIter, EnumString};
 
 use crate::{
     error::{
@@ -152,7 +152,7 @@ static GRAPH_EDGE_SYNTAX_REGEXES: OnceCell<LineSyntaxRegexes> = OnceCell::new();
 /// The enum derives `EnumString` from `strum`, enabling case-insensitive string parsing for the
 /// configured aliases on each variant. File-header detection narrows those aliases to `D`, `UN`,
 /// and `TD`.
-#[derive(EnumString, PartialEq)]
+#[derive(EnumString, PartialEq, EnumIter)]
 enum FoundGraphType {
     /// Undirected graph input.
     ///
