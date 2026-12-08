@@ -564,6 +564,9 @@ fn convert_line_to_graph_data(
             let separator = match detected_graph_type {
                 FoundGraphType::UN => "-",
                 FoundGraphType::D => "->",
+                // normally not reachable because the match is already narrowed and syntax is being
+                // verified beforehaed in the current implementation, but we include a
+                // fallback for safety
                 _ => return Err(ParseError::InvalidGraphType),
             };
 

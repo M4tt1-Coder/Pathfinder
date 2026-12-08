@@ -16,9 +16,6 @@ use tempfile::NamedTempFile;
 // TODO: (TEST) Review the file input feature and ensure a appropriate test coverage of current
 // functions
 //
-// - edge syntax for an undirected graph edge is never needed -> try to parse the undirected graph
-// with wrong edge syntax (could be unit test but as part of a integration it makes more sense)
-//      - same for two-dimensional graph edge syntax
 // - try to parse a directed / undirected graph with a invalid edge line similar to: 'A->B:8->lol'
 // AND 'A->B:8:3' -> ParseError::InvalidEdgeSyntax
 // - try parsing a directed / undirected graph with a invalid weight similar to: 'A->B:8.3' ->
@@ -67,6 +64,21 @@ fn write_temp_graph(contents: &str) -> NamedTempFile {
 }
 
 // ----- helper section end -----
+
+#[test]
+fn edge_with_invalid_syntax_in_two_dimensional_graph_file_causes_parse_error() {
+    let file = write_temp_graph("TD\nA:0,0=>B:3,4=>C:6,8\n");
+    let path = file.path().to_string_lossy().into_owned();
+
+    let err = match retrieve_graph_data_from_file(&path) {
+        Ok(_) => panic!("invalid edge syntax should fail"),
+        Err(err) => err,
+    };
+
+    assert!(err.to_string().contains("Invalid syntax at line 2"));
+    assert!(err.to_string().contains("A:0,0=>B:3,4=>C:6,8"));
+    assert!(err.to_string().contains("Expected two-dimensional syntax"));
+}
 
 #[test]
 fn edge_with_invalid_syntax_in_undirected_graph_file_causes_parse_error() {
