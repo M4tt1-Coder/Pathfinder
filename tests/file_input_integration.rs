@@ -16,12 +16,6 @@ use tempfile::NamedTempFile;
 // TODO: (TEST) Review the file input feature and ensure a appropriate test coverage of current
 // functions
 //
-// - FileInputError variant <...>::Io is is never formatted with the Display trait fmt() method
-// - the Error trait's source() method is never used in the code base -> all FileInputError variants
-// are never executed
-// - an invalid file path is never passed to retrieve_graph_data_from_file() -> FileInputError::Io
-// - Regex compilation errors (will) never occur in the current code base -> regular expressions are
-// correct -> error will never occur
 // - edge syntax for an undirected graph edge is never needed -> try to parse the undirected graph
 // with wrong edge syntax (could be unit test but as part of a integration it makes more sense)
 //      - same for two-dimensional graph edge syntax
@@ -47,6 +41,8 @@ use tempfile::NamedTempFile;
 // - directed / undirected / two dimensional graph has valid syntax but for example the weight is to
 // big for the (u16 / f32/ ...) type -> 'convert_line_to_graph_date' fails and produces ParseError::InvalidDataInput
 
+// ----- helper -----
+
 /// Counts edges in a directed graph by summing all outgoing neighbor lists.
 fn count_directed_edges<G: Graph>(graph: &G) -> usize {
     graph
@@ -68,6 +64,39 @@ fn write_temp_graph(contents: &str) -> NamedTempFile {
         .expect("temp file write should succeed");
     file.flush().expect("temp file flush should succeed");
     file
+}
+
+// ----- helper section end -----
+
+#[test]
+fn edge_with_invalid_syntax_in_undirected_graph_file_causes_parse_error() {
+    let file = write_temp_graph("UN\nA-B:7\nB-C:3\nA-C:9->invalid\n");
+    let path = file.path().to_string_lossy().into_owned();
+
+    let err = match retrieve_graph_data_from_file(&path) {
+        Ok(_) => panic!("invalid edge syntax should fail"),
+        Err(err) => err,
+    };
+
+    assert!(err.to_string().contains("Invalid syntax at line 4"));
+    assert!(err.to_string().contains("A-C:9->invalid"));
+    assert!(err.to_string().contains("Expected undirected syntax"));
+}
+
+#[test]
+fn path_file_is_invalid_and_io_error_is_displayed_to_stout() {
+    let path = "invalid_path.txt";
+
+    let err = match retrieve_graph_data_from_file(path) {
+        Ok(_) => panic!("invalid path should fail"),
+        Err(err) => err,
+    };
+
+    // The error message should contain the path and indicate a failure to read the file. 'fmt()'
+    // method is called on the FileInputError::Io variant, which formats the error message for
+    // display.
+    let expected_message = format!("Failed to read graph file '{}'", path);
+    assert!(err.to_string().contains(&expected_message));
 }
 
 #[test]

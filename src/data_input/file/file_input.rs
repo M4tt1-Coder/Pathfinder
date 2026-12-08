@@ -440,7 +440,7 @@ pub fn retrieve_graph_data_from_file(
 /// # Errors
 ///
 /// Returns [`ParseError::RegexCompilationFailed`] when any static regex pattern
-/// cannot be compiled.
+/// cannot be compiled (which should never happen since all patterns are tested and valid).
 fn compile_line_syntax_regexes() -> Result<LineSyntaxRegexes, ParseError> {
     let directed = Regex::new(r"^[A-Za-z0-9]+->[A-Za-z0-9]+:[0-9]+$")
         .map_err(|err| ParseError::RegexCompilationFailed(err.to_string()))?;
@@ -1030,4 +1030,74 @@ fn generate_two_dimensional_graph_from_file(
         }
     }
     Ok(graph)
+}
+
+// ----- Unit tests for file input parsing -----
+
+#[cfg(test)]
+mod tests {
+    use strum::IntoEnumIterator;
+
+    use super::*;
+
+    #[test]
+    fn source_for_file_input_error_io_variant_is_io_error() {
+        let io_error = std::io::Error::other("test I/O error");
+        let file_input_error = FileInputError::Io {
+            path: "test_path.txt".to_string(),
+            source: io_error,
+        };
+        assert!(file_input_error.source().is_some());
+        let source_error = file_input_error.source().unwrap();
+        assert_eq!(source_error.to_string(), "test I/O error");
+        assert!(
+            source_error
+                .downcast_ref::<io::Error>()
+                .is_some_and(|e| e.kind() == std::io::ErrorKind::Other)
+        );
+    }
+
+    #[test]
+    fn source_for_file_input_error_parse_variant_is_parse_error() {
+        let parse_error =
+            ParseError::InvalidDataInput("test parse error".to_string());
+        let file_input_error = FileInputError::Parse {
+            file_path: "test_path.txt".to_string(),
+            source: parse_error,
+        };
+        assert!(file_input_error.source().is_some());
+        let source_error = file_input_error.source().unwrap();
+        assert_eq!(source_error.to_string(), "test parse error");
+        assert!(source_error.is::<ParseError>());
+    }
+
+    #[test]
+    fn correct_edge_line_syntaxes_displayed_for_all_graph_types() {
+        // Verify that the expected syntax messages match the documented formats for each graph
+        // type. If a new graph type is added, this test will fail and remind the developer to
+        // update the expected syntax message function.
+        for graph_type in FoundGraphType::iter() {
+            let expected_message = expected_syntax_message(&graph_type);
+            match graph_type {
+                FoundGraphType::D => {
+                    assert_eq!(
+                        expected_message,
+                        "Expected directed syntax '<from>-><to>:<weight>' (example: A->B:5)."
+                    );
+                },
+                FoundGraphType::UN => {
+                    assert_eq!(
+                        expected_message,
+                        "Expected undirected syntax '<from>-<to>:<weight>' (example: A-B:5)."
+                    );
+                },
+                FoundGraphType::TD => {
+                    assert_eq!(
+                        expected_message,
+                        "Expected two-dimensional syntax '<from>:x,y=><to>:x,y' (example: A:0,0=>B:4,2)."
+                    );
+                },
+            }
+        }
+    }
 }
