@@ -16,10 +16,6 @@ use tempfile::NamedTempFile;
 // TODO: (TEST) Review the file input feature and ensure a appropriate test coverage of current
 // functions
 //
-// - try to parse a directed / undirected graph with a invalid edge line similar to: 'A->B:8->lol'
-// AND 'A->B:8:3' -> ParseError::InvalidEdgeSyntax
-// - try parsing a directed / undirected graph with a invalid weight similar to: 'A->B:8.3' ->
-// ParseError::InvalidWeight
 // - parse two-dimensional graph with two separators in the edge line similar to:
 // 'A:0,0=>B:3,4=>C:6,8' -> ParseError::InvalidEdgeSyntax
 // - in the 'generate_directed_graph_from_file' function because 'GRAPH_HEADER_REGEX' is always set the
@@ -63,7 +59,67 @@ fn write_temp_graph(contents: &str) -> NamedTempFile {
     file
 }
 
+fn test_parsing_of_undirected_or_directed_graph_file_with_invalid_weight_fails(
+    graph_header: &str,
+    edge_line: &str,
+) {
+    let file = write_temp_graph(&format!("{}\n{}", graph_header, edge_line));
+    let path = file.path().to_string_lossy().into_owned();
+
+    let err = match retrieve_graph_data_from_file(&path) {
+        Ok(_) => panic!("invalid weight should fail"),
+        Err(err) => err,
+    };
+
+    assert!(err.to_string().contains("Failed to parse line 2"));
+    assert!(err.to_string().contains(edge_line));
+    assert!(
+        err.to_string()
+            .contains("Invalid weight value: Weight value is out of range.")
+    );
+}
+
 // ----- helper section end -----
+
+#[test]
+fn parsing_of_two_dimensional_graph_file_with_invalid_weight_fails() {
+    let file = write_temp_graph(
+        "TD\nA:0,0=>B:3,4\nD:6,8=>C:9999999999999999999999999999,2\n",
+    );
+    let path = file.path().to_string_lossy().into_owned();
+
+    let err = match retrieve_graph_data_from_file(&path) {
+        Ok(_) => panic!("invalid weight should fail"),
+        Err(err) => err,
+    };
+
+    assert!(err.to_string().contains("Failed to parse line 3"));
+    assert!(
+        err.to_string()
+            .contains("D:6,8=>C:9999999999999999999999999999,2")
+    );
+    assert!(err.to_string().contains(path.as_str()));
+    assert!(
+        err.to_string()
+            .contains("Coordinates must be valid numeric values")
+    );
+}
+
+#[test]
+fn parsing_of_undirected_graph_file_with_invalid_weight_fails() {
+    test_parsing_of_undirected_or_directed_graph_file_with_invalid_weight_fails(
+        "UN",
+        "A-B:9999999999999999999999999999",
+    );
+}
+
+#[test]
+fn parsing_of_directed_graph_file_with_invalid_weight_fails() {
+    test_parsing_of_undirected_or_directed_graph_file_with_invalid_weight_fails(
+        "D",
+        "B->C:9999999999999999999999999999",
+    );
+}
 
 #[test]
 fn edge_with_invalid_syntax_in_two_dimensional_graph_file_causes_parse_error() {
@@ -202,7 +258,7 @@ fn parser_rejects_empty_file() {
 }
 
 #[test]
-fn parser_rejects_invalid_line_syntax() {
+fn parser_rejects_invalid_line_syntax_for_directed_graph() {
     let file = write_temp_graph("D\nA->B:not_a_number\n");
     let path = file.path().to_string_lossy().into_owned();
 

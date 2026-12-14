@@ -87,6 +87,9 @@ use crate::graph::GraphInsertionError;
 
 // ----- Implementation of the 'ParseError' enum -----
 
+// TODO: (Feature) The `ParseError` enums variant 'InvalidInteger' could wrap the underlying `ParseIntError`
+// to preserve the original cause -> general error message could be descriptive
+
 /// Errors that can occur while parsing graph-related node input.
 ///
 /// This enum represents all error conditions encountered while parsing graph
