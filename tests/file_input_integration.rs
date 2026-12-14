@@ -16,8 +16,6 @@ use tempfile::NamedTempFile;
 // TODO: (TEST) Review the file input feature and ensure a appropriate test coverage of current
 // functions
 //
-// - parse two-dimensional graph with two separators in the edge line similar to:
-// 'A:0,0=>B:3,4=>C:6,8' -> ParseError::InvalidEdgeSyntax
 // - in the 'generate_directed_graph_from_file' function because 'GRAPH_HEADER_REGEX' is always set the
 // backup 'compile_line_syntax_regex' is never used (needs to be unit test) ->
 // ParseError::RegexCompilationFailed is being returned when the regex compilation fails (will never
