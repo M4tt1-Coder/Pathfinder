@@ -16,11 +16,6 @@ use tempfile::NamedTempFile;
 // TODO: (TEST) Review the file input feature and ensure a appropriate test coverage of current
 // functions
 //
-// - in the 'generate_directed_graph_from_file' function because 'GRAPH_HEADER_REGEX' is always set the
-// backup 'compile_line_syntax_regex' is never used (needs to be unit test) ->
-// ParseError::RegexCompilationFailed is being returned when the regex compilation fails (will never
-// happen in the current code base)
-//      - same applies to 'generate_two_dimensional_graph_from_file'
 // - test a file with directed graph information with one invalid entry line ->
 // ParseError::InvalidDataInput
 // - directed / undirected / two dimensional graph file with two similar edge entries should fail ->

@@ -120,11 +120,15 @@ use crate::{
 // `convert_line_to_graph_data`. This would make the file input more flexible and compatible with
 // different use cases.
 
+// TODO: (FEATURE) Think of moving parsing logic for graphs into single separate modules for each
+// graph -> improve testability (test when 'compile_line_syntax_regexes' [should maybe called
+// before any graph parser functions can start running] is being used
+
 // ----- Module-level variables and types -----
 
 /// Precompiled regexes for validating graph line syntax.
 ///
-/// This is initialized once per parse run to avoid repeated compilation and to ensure that any
+/// This is initialized once per process to avoid repeated compilation and to ensure that any
 /// regex setup failure is surfaced as a parser error instead of a panic. The regexes are used for
 /// validating the syntax of edge lines according to the detected graph type.
 ///
@@ -179,7 +183,7 @@ enum FoundGraphType {
 
 /// Precompiled regex matchers for supported line syntaxes.
 ///
-/// Compiling once per parse run avoids repeated work and guarantees that any
+/// This struct is initialized once per process to avoid repeated compilation and to ensure that any
 /// regex setup failure is surfaced as a parser error instead of a panic.
 #[derive(Debug)]
 struct LineSyntaxRegexes {
