@@ -7,8 +7,15 @@
 use std::io::Write;
 
 use shortest_path_finder::{
-    data_input::file::{FileInputGraphResult, retrieve_graph_data_from_file},
-    graph::Graph,
+    data_input::file::{
+        FileInputError, FileInputGraphResult, retrieve_graph_data_from_file,
+    },
+    error::{DataInputError, ParseError},
+    graph::{
+        Graph, GraphInsertionError, directed::DirectedGraphInsertionError,
+        two_dimensional::TwoDimensionalGraphInsertionError,
+        undirected::UndirectedGraphInsertionError,
+    },
 };
 
 use tempfile::NamedTempFile;
@@ -16,10 +23,6 @@ use tempfile::NamedTempFile;
 // TODO: (TEST) Review the file input feature and ensure a appropriate test coverage of current
 // functions
 //
-// - test a file with directed graph information with one invalid entry line ->
-// ParseError::InvalidDataInput
-// - directed / undirected / two dimensional graph file with two similar edge entries should fail ->
-// ParseError::GraphInsertionFailed(GraphInsertionError)
 // - undirected / two dimensional graph file contains a few blank lines which should be skipped -> normal parsing
 // should succeed
 // - undirected / two dimensional graph is never called with an edge line with invalid syntax ->
@@ -73,6 +76,75 @@ fn test_parsing_of_undirected_or_directed_graph_file_with_invalid_weight_fails(
 }
 
 // ----- helper section end -----
+
+#[test]
+fn two_dimensional_graph_file_with_duplicate_edges_should_fail() {
+    let file = write_temp_graph("TD\nA:0,0=>B:3,4\nA:0,0=>B:3,4\n");
+    let path = file.path().to_string_lossy().into_owned();
+
+    let err = match retrieve_graph_data_from_file(&path) {
+        Ok(_) => panic!("duplicate edges should fail"),
+        Err(err) => err,
+    };
+
+    assert!(matches!(
+        err,
+        DataInputError::File(FileInputError::Parse {
+            source: ParseError::GraphInsertionFailed(
+                GraphInsertionError::TwoDimensional(
+                    TwoDimensionalGraphInsertionError::EdgeAlreadyExists { .. }
+                )
+            ),
+            ..
+        })
+    ));
+}
+
+#[test]
+fn directed_graph_file_with_duplicate_edges_should_fail() {
+    let file = write_temp_graph("D\nA->B:4\nA->B:4\n");
+    let path = file.path().to_string_lossy().into_owned();
+
+    let err = match retrieve_graph_data_from_file(&path) {
+        Ok(_) => panic!("duplicate edges should fail"),
+        Err(err) => err,
+    };
+
+    assert!(matches!(
+        err,
+        DataInputError::File(FileInputError::Parse {
+            source: ParseError::GraphInsertionFailed(
+                GraphInsertionError::Directed(
+                    DirectedGraphInsertionError::EdgeAlreadyExists { .. }
+                )
+            ),
+            ..
+        })
+    ));
+}
+
+#[test]
+fn undirected_graph_file_with_duplicate_edges_should_fail() {
+    let file = write_temp_graph("UN\nA-B:7\nB-A:7\n");
+    let path = file.path().to_string_lossy().into_owned();
+
+    let err = match retrieve_graph_data_from_file(&path) {
+        Ok(_) => panic!("duplicate edges should fail"),
+        Err(err) => err,
+    };
+
+    assert!(matches!(
+        err,
+        DataInputError::File(FileInputError::Parse {
+            source: ParseError::GraphInsertionFailed(
+                GraphInsertionError::Undirected(
+                    UndirectedGraphInsertionError::EdgeAlreadyExists { .. }
+                )
+            ),
+            ..
+        })
+    ));
+}
 
 #[test]
 fn parsing_of_two_dimensional_graph_file_with_invalid_weight_fails() {
