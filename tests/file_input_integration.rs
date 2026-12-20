@@ -23,10 +23,6 @@ use tempfile::NamedTempFile;
 // TODO: (TEST) Review the file input feature and ensure a appropriate test coverage of current
 // functions
 //
-// - undirected / two dimensional graph file contains a few blank lines which should be skipped -> normal parsing
-// should succeed
-// - undirected / two dimensional graph is never called with an edge line with invalid syntax ->
-// ParseError::InvalidDataInput
 // - directed / undirected / two dimensional graph has valid syntax but for example the weight is to
 // big for the (u16 / f32/ ...) type -> 'convert_line_to_graph_date' fails and produces ParseError::InvalidDataInput
 
@@ -338,7 +334,7 @@ fn parser_rejects_invalid_line_syntax_for_directed_graph() {
 }
 
 #[test]
-fn parser_ignores_whitespace_only_lines() {
+fn parser_ignores_whitespace_only_lines_in_directed_graph_file() {
     let file = write_temp_graph("D\nA->B:4\n   \n\t\nB->C:2\n");
     let path = file.path().to_string_lossy().into_owned();
 
@@ -351,6 +347,41 @@ fn parser_ignores_whitespace_only_lines() {
             assert_eq!(count_directed_edges(&graph), 2);
         },
         _ => panic!("expected a directed graph result"),
+    };
+}
+
+#[test]
+fn parser_ignores_whitespace_only_lines_in_undirected_graph_file() {
+    let file = write_temp_graph("UN\nA-B:7\n   \n\t\nB-C:3\n");
+    let path = file.path().to_string_lossy().into_owned();
+
+    let result = retrieve_graph_data_from_file(&path)
+        .expect("whitespace-only lines should be skipped during parsing");
+
+    match result {
+        FileInputGraphResult::UndirectedGraph(graph) => {
+            assert_eq!(graph.get_all_nodes().len(), 3);
+            assert_eq!(count_undirected_edges(&graph), 2);
+        },
+        _ => panic!("expected an undirected graph result"),
+    };
+}
+
+#[test]
+fn parser_ignores_whitespace_only_lines_in_two_dimensional_graph_file() {
+    let file = write_temp_graph("TD\nA:0,0=>B:3,4\n   \n\t\nB:3,4=>C:6,8\n");
+    let path = file.path().to_string_lossy().into_owned();
+
+    let result = retrieve_graph_data_from_file(&path)
+        .expect("whitespace-only lines should be skipped during parsing");
+
+    match result {
+        FileInputGraphResult::TwoDimensionalGraph(graph) => {
+            assert_eq!(graph.get_all_nodes().len(), 3);
+            assert!(!graph.is_directed());
+            assert!(graph.is_weighted());
+        },
+        _ => panic!("expected a two-dimensional graph result"),
     };
 }
 
