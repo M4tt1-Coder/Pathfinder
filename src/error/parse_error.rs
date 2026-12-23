@@ -76,8 +76,8 @@
 //!   during parser setup.
 //! - [`ParseError::InvalidDataInput`]: Data input line or parser state is
 //!   invalid with a detailed message.
-//! - [`ParseError::GraphInsertionFailed`]: Graph insertion failed due to an internal error (for
-//!   example, duplicate node id).
+//! - [`ParseError::GraphInsertionFailed`]: Graph insertion failed due to an insertion error (for
+//!   example, a duplicate edge).
 
 use std::error::Error;
 use std::fmt::{self, Display};
@@ -122,8 +122,8 @@ pub enum ParseError {
     /// The graph header is invalid or unrecognized.
     ///
     /// Expected values are `D` for directed, `UN` for undirected, and `TD` for two-dimensional
-    /// graphs, matched case-insensitively after trimming. The provided header string is included
-    /// in the error for diagnostic purposes.
+    /// graphs, matched ASCII case-insensitively after trimming. The provided header string is
+    /// included in the error for diagnostic purposes.
     InvalidHeader(String),
     /// The input string does not contain exactly one colon.
     ///
@@ -255,7 +255,8 @@ impl Error for ParseError {}
 /// - [`InvalidWeightError::OutOfRange`]: The parsed numeric value exceeded the
 ///   supported integer range.
 /// - [`InvalidWeightError::CannotBeNegative`]: The graph type rejects negative
-///   weights.
+///   weights (not produced by `From<ParseIntError>`, which maps invalid `-`
+///   digits on unsigned types to [`InvalidWeightError::NonNumeric`]).
 /// - [`InvalidWeightError::UnknownReason`]: A fallback message for unexpected
 ///   parsing failures.
 ///

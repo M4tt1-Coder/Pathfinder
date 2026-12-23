@@ -13,7 +13,8 @@
 //!
 //! The parser infers graph type from the first line and expects all following non-empty lines to
 //! use the same graph encoding. In the current implementation and test files, the first line is a
-//! graph-type marker and must be exactly one of:
+//! graph-type marker and must match one of the following (trimmed, ASCII case-insensitive, with no
+//! extra prefix or suffix):
 //! - `D` for directed graph input,
 //! - `UN` for undirected graph input,
 //! - `TD` for two-dimensional graph input.
@@ -35,19 +36,24 @@
 //! # Validation and consistency rules
 //!
 //! - The file must contain at least one line.
-//! - The first line must identify a supported graph type using an exact header (`D`, `UN`, `TD`).
+//! - The first line must identify a supported graph type (`D`, `UN`, or `TD`, trimmed and ASCII
+//!   case-insensitive, with no extra characters).
 //! - Every remaining parsed line must match the syntax expected by the detected graph type.
 //! - Whitespace-only lines are ignored.
 //! - A file produces exactly one [`FileInputGraphResult`] variant, selected by the header line.
-//! - Duplicate edges are ignored during insertion.
+//! - Duplicate edges are rejected and fail parsing with [`ParseError::GraphInsertionFailed`],
+//!   wrapping the graph-specific `EdgeAlreadyExists` error.
 //! - The first line is consumed for type detection and is not inserted as an edge.
 //! - Two-dimensional file input is parsed and inserted into
 //!   [`TwoDimensionalCoordinateGraph`] by the internal graph-generation pipeline.
-//! - A line that fails the edge grammar is reported as a syntax error before
-//!   weight conversion. Syntactically valid but unconvertible weights preserve
-//!   structured cause information via [`ParseError::InvalidWeight`] and
-//!   [`InvalidWeightError`], which distinguishes non-numeric, negative, and
-//!   out-of-range values.
+//! - Syntax validation runs before line conversion, so malformed lines (including non-numeric or
+//!   negative weights in `D`/`UN` files) are reported as syntax errors via
+//!   [`ParseError::InvalidDataInput`]. Digit-only weights that overflow `u16` fail conversion in
+//!   [`convert_line_to_graph_data`] with [`ParseError::InvalidWeight`] (inner
+//!   [`InvalidWeightError::OutOfRange`]) and are then wrapped in [`ParseError::InvalidDataInput`]
+//!   with line context. For `TD` files, negative coordinates are syntactically valid, while
+//!   out-of-range `i32` coordinates fail with [`ParseError::InvalidInteger`] and are likewise
+//!   wrapped in [`ParseError::InvalidDataInput`].
 //! - Two-dimensional parsing currently uses
 //!   [`crate::nodes::TwoDimensionalNode<i32>`] and
 //!   therefore produces
@@ -153,9 +159,10 @@ static GRAPH_EDGE_SYNTAX_REGEXES: OnceCell<LineSyntaxRegexes> = OnceCell::new();
 ///
 /// # Derive behavior
 ///
-/// The enum derives `EnumString` from `strum`, enabling case-insensitive string parsing for the
-/// configured aliases on each variant. File-header detection narrows those aliases to `D`, `UN`,
-/// and `TD`.
+/// The enum derives `EnumString` (case-insensitive aliases on each variant), `PartialEq`, and
+/// `EnumIter` (used for iterating over all variants in unit tests). File-header detection in
+/// [`determine_graph_from_first_line`] does not call `FromStr`; instead, it matches trimmed input
+/// ASCII case-insensitively against each graph type's `abbreviation()` (`D`, `UN`, `TD`).
 #[derive(EnumString, PartialEq, EnumIter)]
 enum FoundGraphType {
     /// Undirected graph input.
@@ -319,7 +326,8 @@ impl Error for FileInputError {
 /// # Returns
 ///
 /// - `Ok(FileInputGraphResult)` with the variant that matches the detected file header.
-/// - `Err(FileInputError)` if the file cannot be read or if parsing/validation fails.
+/// - `Err(DataInputError)` wrapping [`FileInputError`] if the file cannot be read or if
+///   parsing/validation fails.
 ///
 /// # Errors
 ///
@@ -329,7 +337,7 @@ impl Error for FileInputError {
 /// - the input lines do not follow the expected syntax,
 /// - or graph generation fails due to semantic validation errors.
 ///
-/// Error variants:
+/// Error variants (returned inside [`DataInputError::File`]):
 /// - [`FileInputError::Io`] wraps filesystem failures with path context.
 /// - [`FileInputError::Parse`] wraps parser failures from [`ParseError`].
 ///
@@ -472,7 +480,7 @@ fn compile_line_syntax_regexes() -> Result<LineSyntaxRegexes, ParseError> {
 ///
 /// # Returns
 ///
-/// - `true` if the line fully matches the expected syntax for the current graph type.
+/// - `true` if the trimmed line fully matches the expected syntax for the current graph type.
 /// - `false` otherwise.
 ///
 /// # Notes
@@ -521,25 +529,32 @@ fn expected_syntax_message(graph_type: &FoundGraphType) -> &'static str {
 ///
 /// `Ok((from, to, weight))` where:
 /// - `from` and `to` are wrapped in [`NodeType`],
-/// - `weight` is wrapped in [`WeightType`],
-/// - and `weight` is [`WeightType::NotNecessary`] for two-dimensional parsing.
+/// - `weight` is wrapped in [`GraphWeightType`],
+/// - and `weight` is [`GraphWeightType::NotNecessary`] for two-dimensional parsing.
 ///
 /// # Errors
 ///
 /// Returns:
 /// - [`ParseError::InvalidLineSyntax`] when separators or token counts are invalid,
-/// - [`ParseError::InvalidWeight`] when a 1D weight token cannot be parsed,
-/// - [`ParseError::InvalidGraphType`] when no conversion branch is available.
+/// - [`ParseError::InvalidWeight`] when a 1D (`D`/`UN`) `u16` weight token cannot be parsed,
+/// - [`ParseError::InvalidGraphType`] when no conversion branch is available,
+/// - [`ParseError::MissingColon`], [`ParseError::EmptyId`], [`ParseError::InvalidCoordinates`],
+///   [`ParseError::InvalidInteger`], or [`ParseError::NodeConstructionFailed`] when parsing a
+///   2D (`TD`) endpoint via [`TwoDimensionalNode::from_str`] fails.
 ///
 /// # Weight diagnostics
 ///
-/// One-dimensional graph formats (`D` and `UN`) now preserve the underlying
-/// integer parsing cause. That means callers can distinguish between:
+/// One-dimensional graph formats (`D` and `UN`) parse weights as `u16` and map
+/// [`std::num::ParseIntError`] through [`InvalidWeightError::from`], distinguishing:
 ///
-/// - a token that is not numeric at all,
-/// - a numeric token that is too large or too small for the supported weight
-///   type,
-/// - and other parser-specific numeric failures.
+/// - non-numeric, empty, or invalid-digit tokens ([`InvalidWeightError::NonNumeric`]),
+/// - integer overflow or underflow ([`InvalidWeightError::OutOfRange`]),
+/// - and other parser-specific failures ([`InvalidWeightError::UnknownReason`]).
+///
+/// Note: in the file-input pipeline, [`validate_line_syntax`] runs before this
+/// function and rejects non-numeric and negative weight tokens as syntax errors,
+/// so only digit-only out-of-range values cause `u16::parse()` to fail during
+/// file parsing.
 ///
 /// This is surfaced through [`ParseError::InvalidWeight`] with an inner
 /// [`InvalidWeightError`].
@@ -555,9 +570,10 @@ fn expected_syntax_message(graph_type: &FoundGraphType) -> &'static str {
 /// # Parsing strategy
 ///
 /// - For one-dimensional graph types (`D`, `UN`): split line by edge separator,
-///   then split the right side by `:` to obtain destination and integer weight.
+///   then split the right side by `:` to obtain destination and `u16` weight.
 /// - For two-dimensional graph type (`TD`): split the line into two serialized
-///   coordinate nodes using `=>` and parse each node with [`TwoDimensionalNode::from_str`].
+///   coordinate nodes using `=>` and parse each node with
+///   [`TwoDimensionalNode::from_str`] specialized to `i32`.
 fn convert_line_to_graph_data(
     line: &str,
     detected_graph_type: &FoundGraphType,
@@ -681,11 +697,14 @@ fn determine_graph_from_first_line(
 /// # Behavior
 ///
 /// - Trims the input to handle files with leading/trailing whitespace or blank lines.
-/// - Detects graph type from the first line.
-/// - Parses all remaining non-empty lines as edges of that same graph type.
+/// - Detects graph type from the first line (trimmed, ASCII case-insensitive match for `D`, `UN`,
+///   or `TD`).
+/// - Parses all remaining non-empty lines as edges of that same graph type (blank and
+///   whitespace-only lines are ignored).
 /// - Trims surrounding whitespace before per-line validation/parsing.
 /// - Inserts missing nodes before edge insertion.
-/// - Skips duplicate edges.
+/// - Fails with [`ParseError::GraphInsertionFailed`] on duplicate edges or other graph insertion
+///   errors.
 /// - Returns an error for invalid syntax or incompatible parsed node/weight variants.
 ///
 /// Note: the first line is not inserted as an edge in the resulting graph.
@@ -694,10 +713,6 @@ fn determine_graph_from_first_line(
 ///
 /// - `Ok(FileInputGraphResult)` for the graph type declared by the header line.
 /// - `Err(ParseError)` when input is empty, malformed, or unsupported.
-///
-/// # Important
-///
-/// Two-dimensional graph parsing is supported in this function.
 fn generate_graph_from_file(
     lines: String,
 ) -> Result<FileInputGraphResult, ParseError> {
@@ -741,20 +756,26 @@ fn generate_graph_from_file(
 
 /// Builds a directed graph from file lines.
 ///
-/// # Parameters    
+/// # Parameters
 ///
 /// - `lines_iter`: An iterator over the lines of the input file, excluding the first line.
 ///
 /// # Returns
 ///
-/// - `Ok(DirectedGraph)` if all lines are valid and the graph is successfully built.
-/// - `Err(ParseError)` if any line has invalid syntax or if graph construction fails due to
-///   semantic issues (e.g., incompatible node/weight types).
+/// - `Ok(DirectedGraph)` if all non-empty lines are valid and the graph is successfully built.
+/// - `Err(ParseError)` if regex setup fails, any line has invalid syntax or cannot be converted
+///   (wrapped in [`ParseError::InvalidDataInput`] with the 1-based file line number), or graph
+///   insertion fails (wrapped in [`ParseError::GraphInsertionFailed`], including duplicate edges).
 ///
-/// # Notes
+/// # Behavior details
 ///
-/// This module provides graph-generation helpers for directed, undirected, and
-/// two-dimensional file formats. This helper handles the directed variant.
+/// - Skips blank and whitespace-only lines.
+/// - Validates each non-empty line against directed syntax (`A->B:7`).
+/// - Converts each line into two default nodes and one `u16` weight.
+/// - Inserts missing nodes before inserting the edge.
+/// - Returns [`ParseError::GraphInsertionFailed`] (wrapping
+///   [`crate::graph::directed::DirectedGraphInsertionError`]) on insertion errors such as
+///   duplicate edges.
 fn generate_directed_graph_from_file(
     lines_iter: Lines,
 ) -> Result<DirectedGraph, ParseError> {
@@ -852,14 +873,19 @@ fn generate_directed_graph_from_file(
 /// # Returns
 ///
 /// - `Ok(UndirectedGraph)` when all non-empty lines parse and insert successfully.
-/// - `Err(ParseError)` when any line violates syntax or semantic expectations.
+/// - `Err(ParseError)` if regex setup fails, any line violates syntax or conversion (wrapped in
+///   [`ParseError::InvalidDataInput`] with the 1-based file line number), or graph insertion
+///   fails (wrapped in [`ParseError::GraphInsertionFailed`], including duplicate edges).
 ///
 /// # Behavior details
 ///
+/// - Skips blank and whitespace-only lines.
 /// - Validates each non-empty line against undirected syntax (`A-B:7`).
 /// - Converts each line into two default nodes and one `u16` weight.
 /// - Inserts missing nodes before inserting the edge.
-/// - Silently skips duplicate edges.
+/// - Returns [`ParseError::GraphInsertionFailed`] (wrapping
+///   [`crate::graph::undirected::UndirectedGraphInsertionError`]) on insertion errors such as
+///   duplicate edges (`A-B` and `B-A`).
 fn generate_undirected_graph_from_file(
     lines_iter: Lines,
 ) -> Result<UndirectedGraph, ParseError> {
@@ -955,14 +981,20 @@ fn generate_undirected_graph_from_file(
 /// # Returns
 ///
 /// - `Ok(TwoDimensionalCoordinateGraph)` when all non-empty lines parse and insert successfully.
-/// - `Err(ParseError)` when syntax validation or node conversion fails.
+/// - `Err(ParseError)` if regex setup fails, syntax validation or node conversion fails (wrapped
+///   in [`ParseError::InvalidDataInput`] with the 1-based file line number), or graph insertion
+///   fails (wrapped in [`ParseError::GraphInsertionFailed`], including duplicate edges).
 ///
 /// # Behavior details
 ///
+/// - Skips blank and whitespace-only lines.
 /// - Validates each non-empty line against TD syntax (`A:0,0=>B:4,2`).
 /// - Parses both endpoints as `TwoDimensionalNode<i32>`.
 /// - Inserts both endpoint nodes before edge insertion.
-/// - Silently skips duplicate edges.
+/// - Inserts each edge with weight `None` so Euclidean weights are computed from coordinates.
+/// - Returns [`ParseError::GraphInsertionFailed`] (wrapping
+///   [`crate::graph::two_dimensional::TwoDimensionalGraphInsertionError`]) on insertion errors
+///   such as duplicate edges.
 fn generate_two_dimensional_graph_from_file(
     lines_iter: Lines,
 ) -> Result<TwoDimensionalCoordinateGraph, ParseError> {

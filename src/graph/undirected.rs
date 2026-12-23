@@ -300,14 +300,6 @@ impl Default for UndirectedGraph {
 ///
 /// assert!(err.to_string().contains("was not found in the graph"));
 /// ```
-///
-/// Error returned when undirected graph insertion fails.
-///
-/// # Variants
-///
-/// - `EdgeAlreadyExists`: the edge between the two nodes already exists.
-/// - `NodeNotFound`: a node is missing from the graph.
-/// - `MissingWeight`: the weight for the edge was not provided.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UndirectedGraphInsertionError {
     /// The undirected edge between the two nodes already exists.
