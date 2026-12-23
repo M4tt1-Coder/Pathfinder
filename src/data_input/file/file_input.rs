@@ -1077,6 +1077,8 @@ fn generate_two_dimensional_graph_from_file(
 mod tests {
     use strum::IntoEnumIterator;
 
+    use crate::{graph::GraphNode, nodes::trait_decl::CoordinatesNode};
+
     use super::*;
 
     #[test]
@@ -1111,6 +1113,32 @@ mod tests {
     }
 
     #[test]
+    fn display_formats_file_input_error_io_variant() {
+        let file_input_error = FileInputError::Io {
+            path: "test_path.txt".to_string(),
+            source: io::Error::other("disk read failed"),
+        };
+
+        assert_eq!(
+            file_input_error.to_string(),
+            "Failed to read graph file 'test_path.txt': disk read failed"
+        );
+    }
+
+    #[test]
+    fn display_formats_file_input_error_parse_variant() {
+        let file_input_error = FileInputError::Parse {
+            file_path: "test_path.txt".to_string(),
+            source: ParseError::InvalidDataInput("bad syntax".to_string()),
+        };
+
+        assert_eq!(
+            file_input_error.to_string(),
+            "Failed to parse graph from file 'test_path.txt': bad syntax"
+        );
+    }
+
+    #[test]
     fn correct_edge_line_syntaxes_displayed_for_all_graph_types() {
         // Verify that the expected syntax messages match the documented formats for each graph
         // type. If a new graph type is added, this test will fail and remind the developer to
@@ -1141,56 +1169,302 @@ mod tests {
     }
 
     #[test]
-    fn converting_directed_graph_source_file_edge_line_with_invalid_first_separator_produces_line_syntax_error()
+    fn determine_graph_from_first_line_accepts_case_insensitive_and_trimmed_headers()
      {
-        let invalid_line = "A-B:5";
-        let graph_type = FoundGraphType::D;
+        assert!(matches!(
+            determine_graph_from_first_line("D"),
+            Ok(FoundGraphType::D)
+        ));
+        assert!(matches!(
+            determine_graph_from_first_line("d"),
+            Ok(FoundGraphType::D)
+        ));
+        assert!(matches!(
+            determine_graph_from_first_line("UN"),
+            Ok(FoundGraphType::UN)
+        ));
+        assert!(matches!(
+            determine_graph_from_first_line("un"),
+            Ok(FoundGraphType::UN)
+        ));
+        assert!(matches!(
+            determine_graph_from_first_line("  Un  "),
+            Ok(FoundGraphType::UN)
+        ));
+        assert!(matches!(
+            determine_graph_from_first_line("TD"),
+            Ok(FoundGraphType::TD)
+        ));
+        assert!(matches!(
+            determine_graph_from_first_line("td"),
+            Ok(FoundGraphType::TD)
+        ));
+        assert!(matches!(
+            determine_graph_from_first_line("  Td\t"),
+            Ok(FoundGraphType::TD)
+        ));
+    }
+
+    #[test]
+    fn determine_graph_from_first_line_rejects_invalid_and_empty_headers() {
+        assert_eq!(
+            determine_graph_from_first_line("").err(),
+            Some(ParseError::InvalidHeader(String::new()))
+        );
+        assert_eq!(
+            determine_graph_from_first_line("   ").err(),
+            Some(ParseError::InvalidHeader(String::new()))
+        );
+        assert_eq!(
+            determine_graph_from_first_line("  XYZ  ").err(),
+            Some(ParseError::InvalidHeader("XYZ".to_string()))
+        );
+        assert_eq!(
+            determine_graph_from_first_line("D_extra").err(),
+            Some(ParseError::InvalidHeader("D_extra".to_string()))
+        );
+    }
+
+    #[test]
+    fn validate_line_syntax_accepts_valid_lines_for_all_graph_types() {
         let syntax_regexes = compile_line_syntax_regexes()
             .expect("regex compilation should succeed");
 
-        assert!(!validate_line_syntax(
-            invalid_line,
-            &graph_type,
+        assert!(validate_line_syntax(
+            "  Node1->Hub2:12  ",
+            &FoundGraphType::D,
             &syntax_regexes
         ));
+        assert!(validate_line_syntax(
+            "\tAlpha1-Beta2:0\t",
+            &FoundGraphType::UN,
+            &syntax_regexes
+        ));
+        assert!(validate_line_syntax(
+            "  A1:-3,-4=>B2:10,20  ",
+            &FoundGraphType::TD,
+            &syntax_regexes
+        ));
+    }
 
-        let result = convert_line_to_graph_data(invalid_line, &graph_type);
+    #[test]
+    fn validate_line_syntax_rejects_invalid_lines_for_all_graph_types() {
+        let syntax_regexes = compile_line_syntax_regexes()
+            .expect("regex compilation should succeed");
+
+        let invalid_directed = [
+            "A-B:5",
+            "A->B:-5",
+            "node_1->B:5",
+            "Station-42->B:5",
+            "A -> B:5",
+            "A->:5",
+        ];
+        for line in invalid_directed {
+            assert!(
+                !validate_line_syntax(
+                    line,
+                    &FoundGraphType::D,
+                    &syntax_regexes
+                ),
+                "expected directed line '{line}' to be rejected"
+            );
+        }
+
+        let invalid_undirected =
+            ["A->B:5", "A-B|5", "A-B:-5", "node_1-B:5", "A - B:5", "-B:5"];
+        for line in invalid_undirected {
+            assert!(
+                !validate_line_syntax(
+                    line,
+                    &FoundGraphType::UN,
+                    &syntax_regexes
+                ),
+                "expected undirected line '{line}' to be rejected"
+            );
+        }
+
+        let invalid_two_dimensional = [
+            "A:0,0-B:4,2",
+            "A:1.5,2=>B:3,4",
+            "A:0=>B:3,4",
+            ":0,0=>B:3,4",
+            "node_1:0,0=>B:3,4",
+            "A:0,0 => B:3,4",
+        ];
+        for line in invalid_two_dimensional {
+            assert!(
+                !validate_line_syntax(
+                    line,
+                    &FoundGraphType::TD,
+                    &syntax_regexes
+                ),
+                "expected TD line '{line}' to be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn convert_line_to_graph_data_parses_valid_directed_line() {
+        let (from, to, weight) = convert_line_to_graph_data(
+            "  Node1->Hub2:12  ",
+            &FoundGraphType::D,
+        )
+        .expect("valid directed line should convert");
+
+        match (from, to, weight) {
+            (
+                NodeType::DefaultNode(from),
+                NodeType::DefaultNode(to),
+                GraphWeightType::U16(weight),
+            ) => {
+                assert_eq!(from.get_id(), "Node1");
+                assert_eq!(to.get_id(), "Hub2");
+                assert_eq!(weight, 12);
+            },
+            _ => panic!("unexpected directed conversion output"),
+        }
+    }
+
+    #[test]
+    fn convert_line_to_graph_data_parses_valid_undirected_line() {
+        let (from, to, weight) =
+            convert_line_to_graph_data("  A1-B2:7  ", &FoundGraphType::UN)
+                .expect("valid undirected line should convert");
+
+        match (from, to, weight) {
+            (
+                NodeType::DefaultNode(from),
+                NodeType::DefaultNode(to),
+                GraphWeightType::U16(weight),
+            ) => {
+                assert_eq!(from.get_id(), "A1");
+                assert_eq!(to.get_id(), "B2");
+                assert_eq!(weight, 7);
+            },
+            _ => panic!("unexpected undirected conversion output"),
+        }
+    }
+
+    #[test]
+    fn convert_line_to_graph_data_parses_valid_two_dimensional_line() {
+        let (from, to, weight) = convert_line_to_graph_data(
+            "  A:-3,4=>B:5,-6  ",
+            &FoundGraphType::TD,
+        )
+        .expect("valid TD line should convert");
+
+        match (from, to, weight) {
+            (
+                NodeType::TwoDimensionalNode(from),
+                NodeType::TwoDimensionalNode(to),
+                GraphWeightType::NotNecessary,
+            ) => {
+                assert_eq!(from.get_id(), "A");
+                assert_eq!(from.get_x(), -3);
+                assert_eq!(from.get_y(), 4);
+                assert_eq!(to.get_id(), "B");
+                assert_eq!(to.get_x(), 5);
+                assert_eq!(to.get_y(), -6);
+            },
+            _ => panic!("unexpected TD conversion output"),
+        }
+    }
+
+    #[test]
+    fn converting_directed_graph_source_file_edge_line_with_invalid_first_separator_produces_line_syntax_error()
+     {
+        let result = convert_line_to_graph_data("A-B:5", &FoundGraphType::D);
         assert!(matches!(result, Err(ParseError::InvalidLineSyntax)));
     }
 
     #[test]
     fn converting_undirected_graph_source_file_edge_line_with_invalid_second_separator_produces_line_syntax_error()
      {
-        let invalid_line = "A-B|5";
-        let graph_type = FoundGraphType::UN;
-        let syntax_regexes = compile_line_syntax_regexes()
-            .expect("regex compilation should succeed");
-
-        assert!(!validate_line_syntax(
-            invalid_line,
-            &graph_type,
-            &syntax_regexes
-        ));
-
-        let result = convert_line_to_graph_data(invalid_line, &graph_type);
+        let result = convert_line_to_graph_data("A-B|5", &FoundGraphType::UN);
         assert!(matches!(result, Err(ParseError::InvalidLineSyntax)));
     }
 
     #[test]
     fn converting_two_dimensional_graph_source_file_edge_line_with_invalid_coordinate_separator_produces_line_syntax_error()
      {
-        let invalid_line = "A:0,0-B:4,2";
-        let graph_type = FoundGraphType::TD;
-        let syntax_regexes = compile_line_syntax_regexes()
-            .expect("regex compilation should succeed");
-
-        assert!(!validate_line_syntax(
-            invalid_line,
-            &graph_type,
-            &syntax_regexes
-        ));
-
-        let result = convert_line_to_graph_data(invalid_line, &graph_type);
+        let result =
+            convert_line_to_graph_data("A:0,0-B:4,2", &FoundGraphType::TD);
         assert!(matches!(result, Err(ParseError::InvalidLineSyntax)));
+    }
+
+    #[test]
+    fn convert_line_to_graph_data_rejects_extra_separators_with_line_syntax_error()
+     {
+        assert!(matches!(
+            convert_line_to_graph_data("A->B->C:5", &FoundGraphType::D),
+            Err(ParseError::InvalidLineSyntax)
+        ));
+        assert!(matches!(
+            convert_line_to_graph_data("A-B-C:5", &FoundGraphType::UN),
+            Err(ParseError::InvalidLineSyntax)
+        ));
+        assert!(matches!(
+            convert_line_to_graph_data("A->B:5:6", &FoundGraphType::D),
+            Err(ParseError::InvalidLineSyntax)
+        ));
+    }
+
+    #[test]
+    fn convert_line_to_graph_data_rejects_invalid_weights() {
+        let non_numeric_cases = [
+            ("A->B:abc", FoundGraphType::D),
+            ("A->B:", FoundGraphType::D),
+            ("A->B:-5", FoundGraphType::D),
+            ("A-B:abc", FoundGraphType::UN),
+        ];
+        for (line, graph_type) in non_numeric_cases {
+            assert!(
+                matches!(
+                    convert_line_to_graph_data(line, &graph_type),
+                    Err(ParseError::InvalidWeight(
+                        InvalidWeightError::NonNumeric(_)
+                    ))
+                ),
+                "expected NonNumeric weight error for '{line}'"
+            );
+        }
+
+        let overflow_cases = [
+            ("A->B:65536", FoundGraphType::D),
+            ("A-B:65536", FoundGraphType::UN),
+        ];
+        for (line, graph_type) in overflow_cases {
+            assert!(
+                matches!(
+                    convert_line_to_graph_data(line, &graph_type),
+                    Err(ParseError::InvalidWeight(
+                        InvalidWeightError::OutOfRange(_)
+                    ))
+                ),
+                "expected OutOfRange weight error for '{line}'"
+            );
+        }
+    }
+
+    #[test]
+    fn convert_line_to_graph_data_propagates_two_dimensional_node_parse_errors()
+    {
+        assert!(matches!(
+            convert_line_to_graph_data("A0,0=>B:3,4", &FoundGraphType::TD),
+            Err(ParseError::MissingColon)
+        ));
+        assert!(matches!(
+            convert_line_to_graph_data("A:0,0=>:3,4", &FoundGraphType::TD),
+            Err(ParseError::EmptyId)
+        ));
+        assert!(matches!(
+            convert_line_to_graph_data("A:0=>B:3,4", &FoundGraphType::TD),
+            Err(ParseError::InvalidCoordinates)
+        ));
+        assert!(matches!(
+            convert_line_to_graph_data("A:abc,0=>B:3,4", &FoundGraphType::TD),
+            Err(ParseError::InvalidInteger)
+        ));
     }
 }
