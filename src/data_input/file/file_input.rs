@@ -569,7 +569,7 @@ fn convert_line_to_graph_data(
                 FoundGraphType::UN => "-",
                 FoundGraphType::D => "->",
                 // normally not reachable because the match is already narrowed and syntax is being
-                // verified beforehaed in the current implementation, but we include a
+                // verified beforehand in the current implementation, but we include a
                 // fallback for safety
                 _ => return Err(ParseError::InvalidGraphType),
             };
@@ -1106,5 +1106,59 @@ mod tests {
                 },
             }
         }
+    }
+
+    #[test]
+    fn converting_directed_graph_source_file_edge_line_with_invalid_first_separator_produces_line_syntax_error()
+     {
+        let invalid_line = "A-B:5";
+        let graph_type = FoundGraphType::D;
+        let syntax_regexes = compile_line_syntax_regexes()
+            .expect("regex compilation should succeed");
+
+        assert!(!validate_line_syntax(
+            invalid_line,
+            &graph_type,
+            &syntax_regexes
+        ));
+
+        let result = convert_line_to_graph_data(invalid_line, &graph_type);
+        assert!(matches!(result, Err(ParseError::InvalidLineSyntax)));
+    }
+
+    #[test]
+    fn converting_undirected_graph_source_file_edge_line_with_invalid_second_separator_produces_line_syntax_error()
+     {
+        let invalid_line = "A-B|5";
+        let graph_type = FoundGraphType::UN;
+        let syntax_regexes = compile_line_syntax_regexes()
+            .expect("regex compilation should succeed");
+
+        assert!(!validate_line_syntax(
+            invalid_line,
+            &graph_type,
+            &syntax_regexes
+        ));
+
+        let result = convert_line_to_graph_data(invalid_line, &graph_type);
+        assert!(matches!(result, Err(ParseError::InvalidLineSyntax)));
+    }
+
+    #[test]
+    fn converting_two_dimensional_graph_source_file_edge_line_with_invalid_coordinate_separator_produces_line_syntax_error()
+     {
+        let invalid_line = "A:0,0-B:4,2";
+        let graph_type = FoundGraphType::TD;
+        let syntax_regexes = compile_line_syntax_regexes()
+            .expect("regex compilation should succeed");
+
+        assert!(!validate_line_syntax(
+            invalid_line,
+            &graph_type,
+            &syntax_regexes
+        ));
+
+        let result = convert_line_to_graph_data(invalid_line, &graph_type);
+        assert!(matches!(result, Err(ParseError::InvalidLineSyntax)));
     }
 }

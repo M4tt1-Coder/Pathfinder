@@ -22,9 +22,6 @@ use tempfile::NamedTempFile;
 
 // TODO: (TEST) Review the file input feature and ensure a appropriate test coverage of current
 // functions
-//
-// - directed / undirected / two dimensional graph has valid syntax but for example the weight is to
-// big for the (u16 / f32/ ...) type -> 'convert_line_to_graph_date' fails and produces ParseError::InvalidDataInput
 
 // ----- helper -----
 
