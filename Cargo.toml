@@ -14,7 +14,7 @@ categories = ["algorithms", "data-structures"]
 exclude = ["target", "tests", "test_files", ".github", ".gitignore", ".cursor", ".git", "AGENTS.md", "SECURITY.md", "Student_Rust_Exercise.md", "diary", ".vscode", ".pre-commit-config.yaml"]
 
 [dependencies]
-env_logger = "^0.11.12"
+env_logger = "^0.11.13"
 log = "^0.4.35"
 regex = { version = "^1.13.2", features = [ "logging" ] }
 strum = "0.28.0"
