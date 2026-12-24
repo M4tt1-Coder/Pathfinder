@@ -38,6 +38,9 @@
 #[path = "common/dijkstra.rs"]
 mod dijkstra;
 
+#[path = "common/default_node.rs"]
+mod default_node;
+
 use shortest_path_finder::{
     Dijkstra, DirectedGraph, UndirectedGraph,
     algorithms::{Algorithm, SearchResult},
@@ -50,7 +53,10 @@ use shortest_path_finder::{
     graph::{Graph, GraphNode},
 };
 
-use crate::dijkstra::{TestDirectedGraph, TestUnweightedGraph, node};
+use crate::{
+    default_node::node,
+    dijkstra::{TestDirectedGraph, TestUnweightedGraph},
+};
 
 // TODO: (TEST) Resolve the test coverage of the Dijkstra module to 100%
 //
