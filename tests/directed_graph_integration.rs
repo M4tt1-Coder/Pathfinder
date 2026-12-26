@@ -12,9 +12,6 @@ use crate::default_node::node;
 
 // TODO: Add more tests for directed graph, including edge cases and error handling.
 //
-// - try to insert an edge while passing a destination node that is not in the graph -> return
-// DirectedGraphInsertionError::DestinationNodeDoesNotExist error
-//
 // - when inserting an edge but a 'None' value for the weight argument should not be accepted ->
 // return DirectedGraphInsertionError::MissingEdgeWeight error
 //
@@ -26,6 +23,25 @@ use crate::default_node::node;
 //
 // - assert the string representations of the 'DirectedGraphInsertionError' variants are as expected
 // (unit test)
+
+#[test]
+fn inserting_an_edge_with_a_missing_destination_node_returns_an_error() {
+    let mut graph = DirectedGraph::default();
+
+    let from = node("A");
+    let to = node("B");
+    graph.insert_node(from.clone());
+
+    let err = graph
+        .insert_edge(&from, &to, Some(5))
+        .expect("insertion should fail when destination node does not exist");
+
+    assert!(matches!(
+        err,
+        DirectedGraphInsertionError::DestinationNodeDoesNotExist { node_id }
+            if node_id == "B"
+    ));
+}
 
 #[test]
 fn try_to_retrieve_neighbors_of_a_node_that_is_not_in_the_graph() {
