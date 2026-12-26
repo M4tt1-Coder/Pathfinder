@@ -11,6 +11,34 @@ use shortest_path_finder::{
 use crate::default_node::node;
 
 // TODO: Add more tests for directed graph, including edge cases and error handling.
+//
+// - try to insert an edge while passing a destination node that is not in the graph -> return
+// DirectedGraphInsertionError::DestinationNodeDoesNotExist error
+//
+// - when inserting an edge but a 'None' value for the weight argument should not be accepted ->
+// return DirectedGraphInsertionError::MissingEdgeWeight error
+//
+// - create a directed graph with 'DirectedGraph::new' with a vector of nodes and check that the
+// graph contains all the nodes and no edges (unit test)
+//
+// - a directed graph is never formatted in a string; using the 'Design' traits 'fmt()' function ->
+// assert the string representation of the graph is as expected (unit test)
+//
+// - assert the string representations of the 'DirectedGraphInsertionError' variants are as expected
+// (unit test)
+
+#[test]
+fn try_to_retrieve_neighbors_of_a_node_that_is_not_in_the_graph() {
+    let graph = DirectedGraph::default();
+    let node = node("A");
+
+    let neighbors: Vec<(String, u16)> = graph
+        .neighbors(&node)
+        .map(|(n, w)| (n.id.clone(), w))
+        .collect();
+
+    assert!(neighbors.is_empty());
+}
 
 #[test]
 fn directed_graph_rejects_edge_when_nodes_are_missing() {

@@ -36,6 +36,8 @@ use crate::{
     nodes::DefaultNode,
 };
 
+// TODO: (IDEA) Making the graph generic over the node type and / or weight type
+
 /// Directed weighted graph using [`DefaultNode`] nodes and adjacency lists.
 ///
 /// # File-format marker
@@ -254,6 +256,9 @@ impl DirectedGraph {
     }
 }
 
+// TODO: (REFACTOR) Improve the Display implementation to show the adjacency list in a more readable
+// format
+
 impl Display for DirectedGraph {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
@@ -282,6 +287,8 @@ impl Default for DirectedGraph {
 }
 
 // ----- Implementation of the 'DirectedGraphInsertionError' enum -----
+
+// TODO: (REFACTOR) Remove the `expected_weight` field from the DirectedGraphInsertionError::MissingEdgeWeight variant because currently the graph use the statically weight type 'u16'
 
 /// Errors encountered when mutating a [`DirectedGraph`].
 ///
