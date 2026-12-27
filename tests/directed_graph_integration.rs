@@ -12,9 +12,6 @@ use crate::default_node::node;
 
 // TODO: Add more tests for directed graph, including edge cases and error handling.
 //
-// - when inserting an edge but a 'None' value for the weight argument should not be accepted ->
-// return DirectedGraphInsertionError::MissingEdgeWeight error
-//
 // - create a directed graph with 'DirectedGraph::new' with a vector of nodes and check that the
 // graph contains all the nodes and no edges (unit test)
 //
@@ -23,6 +20,26 @@ use crate::default_node::node;
 //
 // - assert the string representations of the 'DirectedGraphInsertionError' variants are as expected
 // (unit test)
+
+#[test]
+fn trying_to_insert_an_edge_with_a_missing_weight_returns_an_error() {
+    let mut graph = DirectedGraph::default();
+
+    let from = node("A");
+    let to = node("B");
+    graph.insert_node(from.clone());
+    graph.insert_node(to.clone());
+
+    let err = graph
+        .insert_edge(&from, &to, None)
+        .expect("insertion should fail when weight is missing");
+
+    assert!(matches!(
+        err,
+    DirectedGraphInsertionError::MissingEdgeWeight { expected_weight }
+            if expected_weight == "u16"
+    ));
+}
 
 #[test]
 fn inserting_an_edge_with_a_missing_destination_node_returns_an_error() {
