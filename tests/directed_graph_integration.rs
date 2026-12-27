@@ -11,9 +11,6 @@ use shortest_path_finder::{
 use crate::default_node::node;
 
 // TODO: Add more tests for directed graph, including edge cases and error handling.
-//
-// - assert the string representations of the 'DirectedGraphInsertionError' variants are as expected
-// (unit test)
 
 #[test]
 fn trying_to_insert_an_edge_with_a_missing_weight_returns_an_error() {

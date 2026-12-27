@@ -401,6 +401,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn directed_graph_insertion_error_variants_are_correctly_formatted_as_strings()
+     {
+        let edge_exists_err = DirectedGraphInsertionError::EdgeAlreadyExists {
+            from: "A".to_string(),
+            to: "B".to_string(),
+        };
+        assert_eq!(
+            edge_exists_err.to_string(),
+            "Edge from 'A' to 'B' already exists!"
+        );
+
+        let source_missing_err =
+            DirectedGraphInsertionError::SourceNodeDoesNotExist {
+                node_id: "A".to_string(),
+            };
+        assert_eq!(
+            source_missing_err.to_string(),
+            "Source node 'A' does not exist in the graph!"
+        );
+
+        let dest_missing_err =
+            DirectedGraphInsertionError::DestinationNodeDoesNotExist {
+                node_id: "B".to_string(),
+            };
+        assert_eq!(
+            dest_missing_err.to_string(),
+            "Destination node 'B' does not exist in the graph!"
+        );
+
+        let missing_weight_err =
+            DirectedGraphInsertionError::MissingEdgeWeight {
+                expected_weight: "u16".to_string(),
+            };
+        assert_eq!(missing_weight_err.to_string(), "Missing edge weight: u16");
+    }
+
+    #[test]
     fn directed_graph_is_correctly_formatted_as_string() {
         let mut graph = DirectedGraph::default();
         let a = DefaultNode::new("A".to_string());
