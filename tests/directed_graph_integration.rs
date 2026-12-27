@@ -12,9 +12,6 @@ use crate::default_node::node;
 
 // TODO: Add more tests for directed graph, including edge cases and error handling.
 //
-// - a directed graph is never formatted in a string; using the 'Design' traits 'fmt()' function ->
-// assert the string representation of the graph is as expected (unit test)
-//
 // - assert the string representations of the 'DirectedGraphInsertionError' variants are as expected
 // (unit test)
 

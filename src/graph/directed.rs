@@ -401,6 +401,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn directed_graph_is_correctly_formatted_as_string() {
+        let mut graph = DirectedGraph::default();
+        let a = DefaultNode::new("A".to_string());
+        let b = DefaultNode::new("B".to_string());
+        graph.insert_node(a.clone());
+        graph.insert_node(b.clone());
+        graph.insert_edge(&a, &b, Some(5));
+
+        let formatted = format!("{}", graph);
+        assert!(formatted.contains(
+            "Nodes: [DefaultNode { id: \"A\" }, DefaultNode { id: \"B\" }]"
+        ));
+        assert!(formatted.contains("Adjacency: [[(1, 5)], []]"));
+    }
+
+    #[test]
     fn initializing_directed_graph_using_new_function_with_vector_of_nodes() {
         let nodes = vec![
             DefaultNode::new("A".to_string()),
