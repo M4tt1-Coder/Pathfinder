@@ -393,3 +393,47 @@ impl Display for DirectedGraphInsertionError {
 }
 
 impl Error for DirectedGraphInsertionError {}
+
+// ----- Unit tests for the directed graph -----
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn initializing_directed_graph_using_new_function_with_vector_of_nodes() {
+        let nodes = vec![
+            DefaultNode::new("A".to_string()),
+            DefaultNode::new("B".to_string()),
+        ];
+
+        let graph = DirectedGraph::new(nodes);
+
+        assert_eq!(graph.get_all_nodes().len(), 2);
+        assert!(
+            graph.does_node_already_exist(&DefaultNode::new("A".to_string()))
+        );
+        assert!(
+            graph.does_node_already_exist(&DefaultNode::new("B".to_string()))
+        );
+    }
+
+    #[test]
+    fn creating_a_directed_graph_using_the_new_function_with_duplicate_nodes() {
+        let nodes = vec![
+            DefaultNode::new("A".to_string()),
+            DefaultNode::new("B".to_string()),
+            DefaultNode::new("A".to_string()), // Duplicate node
+        ];
+
+        let graph = DirectedGraph::new(nodes);
+
+        assert_eq!(graph.get_all_nodes().len(), 2);
+        assert!(
+            graph.does_node_already_exist(&DefaultNode::new("A".to_string()))
+        );
+        assert!(
+            graph.does_node_already_exist(&DefaultNode::new("B".to_string()))
+        );
+    }
+}

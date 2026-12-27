@@ -12,9 +12,6 @@ use crate::default_node::node;
 
 // TODO: Add more tests for directed graph, including edge cases and error handling.
 //
-// - create a directed graph with 'DirectedGraph::new' with a vector of nodes and check that the
-// graph contains all the nodes and no edges (unit test)
-//
 // - a directed graph is never formatted in a string; using the 'Design' traits 'fmt()' function ->
 // assert the string representation of the graph is as expected (unit test)
 //
