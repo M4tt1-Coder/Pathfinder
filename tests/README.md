@@ -6,7 +6,9 @@ This directory contains integration tests that validate the project as an end us
 
 - app_config_integration.rs: command-line argument parsing and defaults.
 - file_input_integration.rs: file-based graph parsing for directed, undirected, and two-dimensional graph formats.
-- graphs_integration.rs: directed and undirected graph insertion and traversal behavior.
+- directed_graph_integration.rs: directed graph insertion, lookup, metadata, and traversal behavior.
+- undirected_graph_integration.rs: undirected graph insertion and traversal behavior.
+- two_dimensional_graph_integration.rs: coordinate-based graph insertion and weight calculation behavior.
 - dijkstra_integration.rs: shortest path correctness and expected error scenarios.
 - two_dimensional_node_integration.rs: coordinate node parsing and parse error behavior.
 

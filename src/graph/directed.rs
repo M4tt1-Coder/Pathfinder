@@ -444,49 +444,70 @@ mod tests {
         let b = DefaultNode::new("B".to_string());
         graph.insert_node(a.clone());
         graph.insert_node(b.clone());
-        graph.insert_edge(&a, &b, Some(5));
+        assert!(graph.insert_edge(&a, &b, Some(5)).is_none());
 
-        let formatted = format!("{}", graph);
-        assert!(formatted.contains(
-            "Nodes: [DefaultNode { id: \"A\" }, DefaultNode { id: \"B\" }]"
-        ));
-        assert!(formatted.contains("Adjacency: [[(1, 5)], []]"));
+        assert_eq!(
+            format!("{}", graph),
+            "Nodes: [DefaultNode { id: \"A\" }, DefaultNode { id: \"B\" }], Adjacency: [[(1, 5)], []]"
+        );
+    }
+
+    #[test]
+    fn empty_directed_graph_is_correctly_formatted_as_string() {
+        let graph = DirectedGraph::default();
+
+        assert_eq!(format!("{}", graph), "Nodes: [], Adjacency: []");
     }
 
     #[test]
     fn initializing_directed_graph_using_new_function_with_vector_of_nodes() {
-        let nodes = vec![
-            DefaultNode::new("A".to_string()),
-            DefaultNode::new("B".to_string()),
-        ];
+        let a = DefaultNode::new("A".to_string());
+        let b = DefaultNode::new("B".to_string());
+        let mut graph = DirectedGraph::new(vec![a.clone(), b.clone()]);
 
-        let graph = DirectedGraph::new(nodes);
+        let node_ids: Vec<&str> = graph
+            .get_all_nodes()
+            .iter()
+            .map(GraphNode::get_id)
+            .collect();
+        assert_eq!(node_ids, vec!["A", "B"]);
+        assert!(graph.does_node_already_exist(&a));
+        assert!(graph.does_node_already_exist(&b));
+        assert!(graph.insert_edge(&a, &b, Some(4)).is_none());
 
-        assert_eq!(graph.get_all_nodes().len(), 2);
-        assert!(
-            graph.does_node_already_exist(&DefaultNode::new("A".to_string()))
-        );
-        assert!(
-            graph.does_node_already_exist(&DefaultNode::new("B".to_string()))
-        );
+        let neighbors: Vec<(&str, u16)> = graph
+            .neighbors(&a)
+            .map(|(node, weight)| (node.get_id(), weight))
+            .collect();
+        assert_eq!(neighbors, vec![("B", 4)]);
     }
 
     #[test]
     fn creating_a_directed_graph_using_the_new_function_with_duplicate_nodes() {
-        let nodes = vec![
-            DefaultNode::new("A".to_string()),
-            DefaultNode::new("B".to_string()),
-            DefaultNode::new("A".to_string()), // Duplicate node
-        ];
+        let a = DefaultNode::new("A".to_string());
+        let b = DefaultNode::new("B".to_string());
+        let mut graph = DirectedGraph::new(vec![
+            a.clone(),
+            b.clone(),
+            a.clone(), // Duplicate node
+        ]);
 
-        let graph = DirectedGraph::new(nodes);
+        let node_ids: Vec<&str> = graph
+            .get_all_nodes()
+            .iter()
+            .map(GraphNode::get_id)
+            .collect();
+        assert_eq!(node_ids, vec!["A", "B"]);
+        assert!(graph.does_node_already_exist(&a));
+        assert!(graph.does_node_already_exist(&b));
 
-        assert_eq!(graph.get_all_nodes().len(), 2);
-        assert!(
-            graph.does_node_already_exist(&DefaultNode::new("A".to_string()))
-        );
-        assert!(
-            graph.does_node_already_exist(&DefaultNode::new("B".to_string()))
-        );
+        // Verify node_index_by_id stayed aligned with nodes/adjacency after deduplication.
+        assert!(graph.insert_edge(&a, &b, Some(6)).is_none());
+        let neighbors_a: Vec<(&str, u16)> = graph
+            .neighbors(&a)
+            .map(|(node, weight)| (node.get_id(), weight))
+            .collect();
+        assert_eq!(neighbors_a, vec![("B", 6)]);
+        assert_eq!(graph.neighbors(&b).count(), 0);
     }
 }
